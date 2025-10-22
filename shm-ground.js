@@ -243,7 +243,7 @@ function createCustomControlPanel() {
         <div class="control-group">
             <label>Amplitude (pixels)</label>
             <div class="slider-container">
-                <input type="range" id="amplitude-slider" min="50" max="300" step="5" value="${amplitude}">
+                <input type="range" id="amplitude-slider" min="50" max="205" step="5" value="${amplitude}">
                 <span class="slider-value" id="amplitude-value">${amplitude}</span>
             </div>
         </div>

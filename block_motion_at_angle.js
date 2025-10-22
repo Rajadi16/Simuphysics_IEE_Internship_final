@@ -1,238 +1,374 @@
-// Global variables and configurations
-const canvas = document.createElement('canvas');
-canvas.width = 800;
-canvas.height = 600;
-document.body.appendChild(canvas);
-const ctx = canvas.getContext('2d');
+// block-motion.js - YOUR EXACT CODE with Custom Control Panel
 
-let appliedForceMagnitude = 50;
-let appliedForceAngle = Math.PI / 4; // 45 degrees in radians
-let blockMass = 10;
+//when reset, just the position is changing, im not putting stuff back to initial.
 
-let move = false;
-const dt = 1 / 60; // time step in seconds at 60fps
+// Global variables
+let appliedForce = 50;
+let forceAngle = 0; // angle of force in degrees
+let friction = 0.3;
+let blockMass = 1.0;
+let body;
+let gravity = 1; // gravity constant
+let forceApplied = false; // Force application state - START WITH FORCE NOT APPLIED
 
-// Block object representing square with infinite inertia
-class Block {
-  constructor(mass) {
-    this.mass = mass;
-    this.width = 50;
-    this.height = 50;
-    this.position = { x: canvas.width / 2 - this.width / 2, y: canvas.height / 2 - this.height / 2 };
-    this.velocity = { x: 0, y: 0 };
-    this.acceleration = { x: 0, y: 0 };
-  }
+// ground(common to questions with a ground-this exact code.)
+const ground = Bodies.rectangle(400, 575, 800, 50, { isStatic: true, render:{ fillStyle: '#28ba3eff'}});
+const groundTop = 550; // center - half height = 550
 
-  applyForce(force) {
-    this.acceleration.x = force.x / this.mass;
-    this.acceleration.y = force.y / this.mass;
-  }
+//block parameters
+const movingBlockWidth = 50; // Square block
+const movingBlockHeight = 50; // Square block
 
-  update() {
-    if (move) {
-      this.velocity.x += this.acceleration.x * dt;
-      this.velocity.y += this.acceleration.y * dt;
+// Physics tracking variables
+let initialTime = 0;
+let initialPosition = 0;
+// Removed display-related variables
 
-      this.position.x += this.velocity.x;
-      this.position.y += this.velocity.y;
+// Canvas text display variables
+let canvas, ctx;
 
-      // Boundary checks
-      if (this.position.x < 0) {
-        this.position.x = 0;
-        this.velocity.x = 0;
-      }
-      if (this.position.x + this.width > canvas.width) {
-        this.position.x = canvas.width - this.width;
-        this.velocity.x = 0;
-      }
-      if (this.position.y < 0) {
-        this.position.y = 0;
-        this.velocity.y = 0;
-      }
-      if (this.position.y + this.height > canvas.height) {
-        this.position.y = canvas.height - this.height;
-        this.velocity.y = 0;
-      }
-    } else {
-      // Reset when not moving
-      this.velocity.x = 0;
-      this.velocity.y = 0;
-      this.acceleration.x = 0;
-      this.acceleration.y = 0;
-      this.position.x = canvas.width / 2 - this.width / 2;
-      this.position.y = canvas.height / 2 - this.height / 2;
+// Store the event handler so we can remove it when needed
+let forceEventHandler = null;
+
+// Convert degrees to radians
+function toRadians(degrees) {
+    return degrees * (Math.PI / 180);
+}
+
+function setupCanvas() {
+    // Get the Matter.js canvas element
+    canvas = render.canvas;
+    ctx = canvas.getContext('2d');
+}
+
+// Removed drawStatsBox function
+
+function blockMotion(force, angle, frictionVal, mass){
+    appliedForce = force;
+    forceAngle = angle;
+    friction = frictionVal;
+    blockMass = mass;
+    
+    // Moving block center y (directly on ground)
+    let movingBlockY = groundTop - movingBlockHeight / 2;
+    
+    // Create moving block directly on ground - SQUARE BLOCK
+    body = Bodies.rectangle(100, movingBlockY, movingBlockWidth, movingBlockHeight, {
+        restitution: 0.0,
+        friction: 0, // We'll handle friction manually
+        frictionAir: 0, // No air resistance for clean physics
+        density: blockMass / (movingBlockWidth * movingBlockHeight),
+        inertia: Infinity, // Prevent rotation
+        render:{ fillStyle: '#f55a3c'}
+    });
+    
+    // Set initial velocity to zero
+    Body.setVelocity(body, { x: 0, y: 0 });
+    
+    // Store initial conditions for physics calculations
+    initialTime = Date.now();
+    initialPosition = body.position.x;
+    
+    // DON'T apply force immediately - wait for play button
+    // Force will be applied when isPlaying becomes true
+    
+    Composite.add(world,[body, ground]);
+    
+    // Setup canvas for drawing stats if not already done
+    if (!ctx) {
+        setTimeout(() => {
+            setupCanvas();
+        }, 100);
     }
-  }
-
-  draw() {
-    ctx.fillStyle = '#f55a3c';
-    ctx.fillRect(this.position.x, this.position.y, this.width, this.height);
-  }
-}
-
-const block = new Block(blockMass);
-
-// Draw the force arrow on the block
-function drawForceArrow() {
-  const startX = block.position.x + block.width / 2;
-  const startY = block.position.y + block.height / 2;
-  const length = appliedForceMagnitude * 2;
-  const endX = startX + length * Math.cos(appliedForceAngle);
-  const endY = startY + length * Math.sin(appliedForceAngle);
-
-  ctx.strokeStyle = 'black';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(startX, startY);
-  ctx.lineTo(endX, endY);
-  ctx.stroke();
-
-  // Arrowhead
-  const headLength = 10;
-  const angle = Math.atan2(endY - startY, endX - startX);
-  ctx.beginPath();
-  ctx.moveTo(endX, endY);
-  ctx.lineTo(endX - headLength * Math.cos(angle - Math.PI / 6), endY - headLength * Math.sin(angle - Math.PI / 6));
-  ctx.lineTo(endX - headLength * Math.cos(angle + Math.PI / 6), endY - headLength * Math.sin(angle + Math.PI / 6));
-  ctx.lineTo(endX, endY);
-  ctx.fillStyle = 'black';
-  ctx.fill();
-}
-
-// Draw simulation info labels
-function drawLabels() {
-  ctx.fillStyle = 'black';
-  ctx.font = '16px Arial';
-  ctx.fillText(`Force Magnitude: ${appliedForceMagnitude.toFixed(1)} N`, 10, 30);
-  ctx.fillText(`Force Angle: ${(appliedForceAngle * 180 / Math.PI).toFixed(1)}°`, 10, 60);
-  ctx.fillText(`Mass: ${blockMass.toFixed(1)} kg`, 10, 90);
-  if (move) {
-    ctx.fillText(`Velocity: (${block.velocity.x.toFixed(2)}, ${block.velocity.y.toFixed(2)}) px/frame`, 10, 120);
-  } else {
-    ctx.fillText('Press Start to begin motion', 10, 120);
-  }
-}
-
-// Main draw loop
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  block.draw();
-  drawForceArrow();
-  drawLabels();
-  requestAnimationFrame(draw);
-}
-
-// Update physics loop
-function update() {
-  if (move) {
-    const force = {
-      x: appliedForceMagnitude * Math.cos(appliedForceAngle),
-      y: appliedForceMagnitude * Math.sin(appliedForceAngle)
+    
+    // Remove existing event handler if it exists
+    if (forceEventHandler) {
+        Events.off(engine, 'beforeUpdate', forceEventHandler);
+    }
+    
+    // Apply force only when simulation is playing
+    forceEventHandler = function() {
+        // Use the global isPlaying variable from script.js
+        if (typeof isPlaying !== 'undefined' && isPlaying && !forceApplied && body) {
+            // Calculate force components
+            const forceX = appliedForce * Math.cos(toRadians(forceAngle));
+            const forceY = appliedForce * Math.sin(toRadians(forceAngle));
+            
+            // Calculate normal force (mg - Fsin(θ))
+            const weight = blockMass * gravity;
+            const normalForce = weight - forceY;
+            
+            // Apply force vector
+            if (normalForce <= 0) {
+                // Block lifts off - apply full force vector (block is airborne)
+                Body.applyForce(body, body.position, { 
+                    x: forceX * 0.001, 
+                    y: -forceY * 0.001 // Negative because y increases downward
+                });
+            } else {
+                // Block is on ground, apply force with friction
+                // Friction force = μ * N
+                const maxFrictionForce = friction * normalForce;
+                
+                // Determine if the block will move based on static friction
+                if (Math.abs(forceX) > maxFrictionForce) {
+                    // Overcoming static friction - block will move
+                    // Kinetic friction applies
+                    const frictionForce = maxFrictionForce;
+                    
+                    // Effective horizontal force after friction
+                    const effectiveForceX = forceX - (forceX > 0 ? frictionForce : -frictionForce);
+                    
+                    // Apply force vector
+                    Body.applyForce(body, body.position, { 
+                        x: effectiveForceX * 0.001, 
+                        y: -forceY * 0.001 // Negative because y increases downward
+                    });
+                } else {
+                    // Static friction prevents motion - no net horizontal force
+                    // Only apply vertical component of force
+                    Body.applyForce(body, body.position, { 
+                        x: 0, 
+                        y: -forceY * 0.001 // Negative because y increases downward
+                    });
+                }
+            }
+            
+            forceApplied = true;
+        }
+        
+        // Reset forceApplied when simulation is paused
+        if (typeof isPlaying !== 'undefined' && !isPlaying) {
+            forceApplied = false;
+        }
     };
-    block.applyForce(force);
-    block.update();
-  }
-  setTimeout(update, dt * 1000);
+    
+    Events.on(engine, 'beforeUpdate', forceEventHandler);
 }
 
-// Control panel in the style requested
-function createControlPanel() {
-  const panel = document.createElement('div');
-  panel.style.position = 'fixed';
-  panel.style.top = '20px';
-  panel.style.right = '20px';
-  panel.style.width = '320px';
-  panel.style.backgroundColor = '#202123';
-  panel.style.border = '1px solid #4D4D4F';
-  panel.style.borderRadius = '8px';
-  panel.style.color = '#ECECF1';
-  panel.style.padding = '15px';
-  panel.style.fontFamily = 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif';
-  panel.style.fontSize = '14px';
-  panel.style.zIndex = '1000';
-
-  panel.innerHTML = `
-    <div style="text-align:center; font-weight:bold; font-size:16px; margin-bottom:10px; color:#10A37F;">Force Applied Simulation Controls</div>
+function resetScene() {//for the reset button
+    // Stop the runner
+    Runner.stop(runner);
     
-    <label for="forceRange">Force Magnitude (N): <span id="forceValue">${appliedForceMagnitude}</span></label>
-    <input type="range" id="forceRange" min="0" max="200" step="1" value="${appliedForceMagnitude}" />
+    // Clear the world
+    Matter.World.clear(engine.world, false); // keep the engine, just remove bodies
     
-    <label for="angleRange" style="margin-top:10px;">Force Angle (degrees): <span id="angleValue">${(appliedForceAngle * 180 / Math.PI).toFixed(1)}</span></label>
-    <input type="range" id="angleRange" min="0" max="360" step="1" value="${(appliedForceAngle * 180 / Math.PI).toFixed(1)}" />
+    // Reset force application flag
+    forceApplied = false;
     
-    <label for="massRange" style="margin-top:10px;">Mass (kg): <span id="massValue">${blockMass}</span></label>
-    <input type="range" id="massRange" min="1" max="50" step="0.1" value="${blockMass}" />
-    
-    <div style="margin-top:15px; text-align:center;">
-      <button id="startButton" style="margin-right:10px; background-color:#4CAF50; border:none; padding:8px 12px; color:white; cursor:pointer; border-radius:4px;">Start</button>
-      <button id="resetButton" style="background-color:#f44336; border:none; padding:8px 12px; color:white; cursor:pointer; border-radius:4px;">Reset</button>
-    </div>
-  `;
-
-  document.body.appendChild(panel);
-
-  // Event listeners for controls
-  const forceRange = document.getElementById('forceRange');
-  const angleRange = document.getElementById('angleRange');
-  const massRange = document.getElementById('massRange');
-  const forceValue = document.getElementById('forceValue');
-  const angleValue = document.getElementById('angleValue');
-  const massValue = document.getElementById('massValue');
-  const startButton = document.getElementById('startButton');
-  const resetButton = document.getElementById('resetButton');
-
-  forceRange.addEventListener('input', e => {
-    appliedForceMagnitude = +e.target.value;
-    forceValue.textContent = e.target.value;
-    if(!move) {
-      const force = {
-        x: appliedForceMagnitude * Math.cos(appliedForceAngle),
-        y: appliedForceMagnitude * Math.sin(appliedForceAngle)
-      };
-      block.applyForce(force);
-    }
-  });
-
-  angleRange.addEventListener('input', e => {
-    const val = +e.target.value;
-    appliedForceAngle = val * Math.PI / 180;
-    angleValue.textContent = val.toFixed(1);
-    if(!move) {
-      const force = {
-        x: appliedForceMagnitude * Math.cos(appliedForceAngle),
-        y: appliedForceMagnitude * Math.sin(appliedForceAngle)
-      };
-      block.applyForce(force);
-    }
-  });
-
-  massRange.addEventListener('input', e => {
-    blockMass = +e.target.value;
-    block.mass = blockMass;
-    massValue.textContent = e.target.value;
-    if(!move) {
-      const force = {
-        x: appliedForceMagnitude * Math.cos(appliedForceAngle),
-        y: appliedForceMagnitude * Math.sin(appliedForceAngle)
-      };
-      block.applyForce(force);
-    }
-  });
-
-  startButton.addEventListener('click', () => {
-    move = true;
-  });
-
-  resetButton.addEventListener('click', () => {
-    move = false;
-    block.position = { x: canvas.width / 2 - block.width / 2, y: canvas.height / 2 - block.height / 2 };
-    block.velocity = { x:0, y:0 };
-    block.acceleration = { x:0, y:0 };
-  });
+    // Recreate the scene
+    blockMotion(appliedForce, forceAngle, friction, blockMass);
+    ResetGUI();
 }
 
-// Initialize control panel and run loops
-createControlPanel();
-block.applyForce({ x: appliedForceMagnitude * Math.cos(appliedForceAngle), y: appliedForceMagnitude * Math.sin(appliedForceAngle) });
-draw();
-update();
+function resetparams(){//for the slider
+    // Stop the runner
+    Runner.stop(runner);
+    
+    // Set isPlaying to false
+    if (typeof isPlaying !== 'undefined') {
+        isPlaying = false;
+    }
+    
+    // Update play/pause button if it exists
+    if (playPauseBtn) {
+        playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+    }
+    
+    // Clear the world
+    Matter.World.clear(engine.world, false); // keep the engine, just remove bodies
+    
+    // Reset force application flag
+    forceApplied = false;
+    
+    // Recreate the scene
+    blockMotion(appliedForce, forceAngle, friction, blockMass);
+}
+
+// Removed the Events.on render loop that was drawing the stats box
+
+// ======= REPLACE LIL.GUI WITH CUSTOM CONTROL PANEL =======
+
+function addCustomControlStyles() {
+    const style = document.createElement('style');
+    style.textContent = `
+        #custom-control-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 280px;
+            background-color: #202123;
+            border: 1px solid #4D4D4F;
+            border-radius: 8px;
+            color: #ECECF1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            z-index: 1000;
+            padding: 15px;
+        }
+        
+        .simulation-container {
+            margin-right: 320px !important;
+        }
+        
+        .control-title {
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #10A37F;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #ECECF1;
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .slider-container input[type="range"] {
+            flex: 1;
+            height: 4px;
+            background: #4D4D4F;
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #10A37F;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        .slider-value {
+            min-width: 50px;
+            text-align: center;
+            background-color: #343541;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: #10A37F;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function createCustomControlPanel() {
+    const controlPanel = document.createElement('div');
+    controlPanel.id = 'custom-control-panel';
+    controlPanel.innerHTML = `
+        <div class="control-title">Force at Angle Physics</div>
+        
+        <div class="control-group">
+            <label>Applied Force (N)</label>
+            <div class="slider-container">
+                <input type="range" id="force-slider" min="0" max="200" step="1" value="${appliedForce}">
+                <span class="slider-value" id="force-value">${appliedForce}</span>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <label>Force Angle (degrees)</label>
+            <div class="slider-container">
+                <input type="range" id="angle-slider" min="-90" max="90" step="1" value="${forceAngle}">
+                <span class="slider-value" id="angle-value">${forceAngle}°</span>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <label>Friction Coefficient</label>
+            <div class="slider-container">
+                <input type="range" id="friction-slider" min="0" max="1" step="0.01" value="${friction}">
+                <span class="slider-value" id="friction-value">${friction}</span>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <label>Block Mass (kg)</label>
+            <div class="slider-container">
+                <input type="range" id="mass-slider" min="0.1" max="5.0" step="0.1" value="${blockMass}">
+                <span class="slider-value" id="mass-value">${blockMass}</span>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(controlPanel);
+    
+    // Event listeners - EXACT SAME LOGIC AS YOUR lil.GUI
+    document.getElementById('force-slider').addEventListener('input', function() {
+        appliedForce = parseFloat(this.value);
+        document.getElementById('force-value').textContent = appliedForce;
+        resetparams();
+        if (playPauseBtn) playPauseBtn.innerHTML = '▶';
+        console.log("applied force changed");
+    });
+    
+    document.getElementById('angle-slider').addEventListener('input', function() {
+        forceAngle = parseFloat(this.value);
+        document.getElementById('angle-value').textContent = forceAngle + '°';
+        resetparams();
+        if (playPauseBtn) playPauseBtn.innerHTML = '▶';
+        console.log("force angle changed");
+    });
+    
+    document.getElementById('friction-slider').addEventListener('input', function() {
+        friction = parseFloat(this.value);
+        document.getElementById('friction-value').textContent = friction;
+        resetparams();
+        if (playPauseBtn) playPauseBtn.innerHTML = '▶';
+        console.log("friction changed");
+    });
+    
+    document.getElementById('mass-slider').addEventListener('input', function() {
+        blockMass = parseFloat(this.value);
+        document.getElementById('mass-value').textContent = blockMass;
+        resetparams();
+        if (playPauseBtn) playPauseBtn.innerHTML = '▶';
+        console.log("block mass changed");
+    });
+}
+
+function ResetGUI() {
+    document.getElementById('force-slider').value = appliedForce;
+    document.getElementById('angle-slider').value = forceAngle;
+    document.getElementById('friction-slider').value = friction;
+    document.getElementById('mass-slider').value = blockMass;
+    
+    document.getElementById('force-value').textContent = appliedForce;
+    document.getElementById('angle-value').textContent = forceAngle + '°';
+    document.getElementById('friction-value').textContent = friction;
+    document.getElementById('mass-value').textContent = blockMass;
+}
+
+function loadFromJSON(jsonData) {
+    if (jsonData.simulation === "block_motion") {
+        appliedForce = jsonData.parameters.applied_force || appliedForce;
+        forceAngle = jsonData.parameters.force_angle || forceAngle;
+        friction = jsonData.parameters.friction || friction;
+        blockMass = jsonData.parameters.mass || blockMass;
+        
+        resetparams();
+        ResetGUI();
+    }
+}
+
+// Initialize everything - EXACTLY LIKE YOUR ORIGINAL
+addCustomControlStyles();
+createCustomControlPanel();
+blockMotion(50, 0, 0.3, 1.0); // Default: 50N force, 0° angle, 0.3 friction, 1.0kg mass
+
+window.resetScene = resetScene;
+window.loadSimulationFromJSON = loadFromJSON;

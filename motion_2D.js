@@ -18,6 +18,9 @@ function motion2D(velX, velY, posX, posY, aX, aY) {
     accelX = aX;
     accelY = aY;
 
+    // Remove gravity for 2D motion simulation
+    engine.world.gravity.y = 0;
+
     // Create moving object
     movingObject = Bodies.circle(startX, startY, 15, {
         restitution: 0.8,
@@ -57,6 +60,8 @@ function resetScene() {
     Runner.stop(runner);
     Matter.World.clear(engine.world, false);
     Events.off(engine, 'beforeUpdate');
+    // Remove gravity for 2D motion simulation
+    engine.world.gravity.y = 0;
     motion2D(initialVelX, initialVelY, startX, startY, accelX, accelY);
     ResetGUI();
 }
@@ -66,6 +71,8 @@ function resetparams() {
     isPlaying = false;
     Matter.World.clear(engine.world, false);
     Events.off(engine, 'beforeUpdate');
+    // Remove gravity for 2D motion simulation
+    engine.world.gravity.y = 0;
     motion2D(initialVelX, initialVelY, startX, startY, accelX, accelY);
 }
 

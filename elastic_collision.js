@@ -50,24 +50,24 @@ function elasticCollision(m1, m2, v1x, v2x, e) {
     // STANDARD BOUNDARIES - same as all other simulations
     const ground = Bodies.rectangle(400, 575, 800, 50, {
         isStatic: true,
-        restitution: 0.8,
+        restitution: 1.0,
         render: { fillStyle: '#28ba3eff'}
     });
 
     // Standard walls (invisible but functional)
     const leftWall = Bodies.rectangle(-25, 300, 50, 600, { 
         isStatic: true, 
-        restitution: 0.8,
+        restitution: 1.0,
         render: { fillStyle: 'transparent' }
     });
     const rightWall = Bodies.rectangle(825, 300, 50, 600, { 
         isStatic: true, 
-        restitution: 0.8,
+        restitution: 1.0,
         render: { fillStyle: 'transparent' }
     });
     const topWall = Bodies.rectangle(400, -25, 800, 50, { 
         isStatic: true, 
-        restitution: 0.8,
+        restitution: 1.0,
         render: { fillStyle: 'transparent' }
     });
 

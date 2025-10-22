@@ -5,7 +5,7 @@ let ball1Mass = 3;         // Mass of ball 1 (kg)
 let ball2Mass = 2;         // Mass of ball 2 (kg)  
 let ball1VelX = 4;         // Initial X velocity of ball 1 (m/s)
 let ball2VelX = -3;        // Initial X velocity of ball 2 (m/s)
-let stickiness = 1.0;      // How much they stick (0-1)
+let stickiness = 0.5;      // How much they stick (0-1) - 0.5 is partially sticky
 let ball1, ball2;
 
 function inelasticCollision(m1, m2, v1x, v2x, stick) {
@@ -18,7 +18,7 @@ function inelasticCollision(m1, m2, v1x, v2x, stick) {
     // Create ball 1 (RED - moving right) - NO AIR RESISTANCE
     ball1 = Bodies.circle(150, 300, Math.sqrt(ball1Mass) * 10 + 15, {
         mass: ball1Mass,
-        restitution: 0.1, // Very low restitution for sticking
+        restitution: 1.0 - stickiness, // Higher restitution for lower stickiness
         friction: 0,        // NO friction for faster motion
         frictionAir: 0,     // NO air resistance
         render: { 
@@ -34,7 +34,7 @@ function inelasticCollision(m1, m2, v1x, v2x, stick) {
     // Create ball 2 (BLUE - moving left) - NO AIR RESISTANCE
     ball2 = Bodies.circle(650, 300, Math.sqrt(ball2Mass) * 10 + 15, {
         mass: ball2Mass,
-        restitution: 0.1, // Very low restitution for sticking
+        restitution: 1.0 - stickiness, // Higher restitution for lower stickiness
         friction: 0,        // NO friction for faster motion
         frictionAir: 0,     // NO air resistance
         render: { 
@@ -50,15 +50,18 @@ function inelasticCollision(m1, m2, v1x, v2x, stick) {
     // Standard boundaries
     const ground = Bodies.rectangle(400, 575, 800, 50, {
         isStatic: true,
+        restitution: 1.0, // Perfectly elastic
         render: { fillStyle: '#28ba3eff'}
     });
 
     const leftWall = Bodies.rectangle(-25, 300, 50, 600, { 
         isStatic: true, 
+        restitution: 1.0, // Perfectly elastic
         render: { fillStyle: 'transparent' }
     });
     const rightWall = Bodies.rectangle(825, 300, 50, 600, { 
         isStatic: true, 
+        restitution: 1.0, // Perfectly elastic
         render: { fillStyle: 'transparent' }
     });
 
@@ -76,35 +79,91 @@ function inelasticCollision(m1, m2, v1x, v2x, stick) {
             if ((pair.bodyA === ball1 && pair.bodyB === ball2) || 
                 (pair.bodyA === ball2 && pair.bodyB === ball1)) {
                 
-                console.log('Inelastic collision! Objects sticking...');
+                // Get current velocities
+                const v1 = ball1.velocity.x;
+                const v2 = ball2.velocity.x;
+                const m1 = ball1Mass;
+                const m2 = ball2Mass;
                 
-                // Calculate final velocity using momentum conservation
-                const totalMass = ball1Mass + ball2Mass;
-                const finalVelX = (ball1Mass * ball1.velocity.x + ball2Mass * ball2.velocity.x) / totalMass;
-                
-                // Apply stickiness factor
-                const stickyVelX = finalVelX * stickiness;
-                
-                // Make them move together
-                setTimeout(() => {
-                    Body.setVelocity(ball1, { x: stickyVelX, y: 0 });
-                    Body.setVelocity(ball2, { x: stickyVelX, y: 0 });
-                }, 10);
-                
-                // Create a constraint to keep them together if high stickiness
-                if (stickiness > 0.7) {
+                if (stickiness === 1.0) {
+                    // Fully inelastic collision - objects stick together
+                    console.log('Fully inelastic collision! Objects sticking together...');
+                    
+                    // Calculate final velocity using momentum conservation
+                    const totalMass = m1 + m2;
+                    const finalVelX = (m1 * v1 + m2 * v2) / totalMass;
+                    
+                    // Apply the same velocity to both objects
+                    setTimeout(() => {
+                        Body.setVelocity(ball1, { x: finalVelX, y: 0 });
+                        Body.setVelocity(ball2, { x: finalVelX, y: 0 });
+                    }, 10);
+                    
+                    // Create a constraint to keep them together
                     const constraint = Constraint.create({
                         bodyA: ball1,
                         bodyB: ball2,
                         length: Math.abs(ball1.position.x - ball2.position.x),
-                        stiffness: stickiness,
+                        stiffness: 0.1, // Lower stiffness for more natural movement
                         render: { visible: false }
                     });
                     Composite.add(world, constraint);
+                } else if (stickiness === 0.0) {
+                    // Perfectly elastic collision - no energy loss
+                    console.log('Perfectly elastic collision!');
+                    
+                    // Final velocities for elastic collision
+                    const v1f = ((m1 - m2) * v1 + 2 * m2 * v2) / (m1 + m2);
+                    const v2f = ((m2 - m1) * v2 + 2 * m1 * v1) / (m1 + m2);
+                    
+                    // Apply the new velocities
+                    setTimeout(() => {
+                        Body.setVelocity(ball1, { x: v1f, y: 0 });
+                        Body.setVelocity(ball2, { x: v2f, y: 0 });
+                    }, 10);
+                } else {
+                    // Partially inelastic collision - some energy loss and partial sticking
+                    console.log('Partially inelastic collision! Some sticking...');
+                    
+                    // Calculate final velocities with energy loss based on stickiness
+                    // For partially elastic collision, we interpolate between elastic and inelastic results
+                    const elastic_v1f = ((m1 - m2) * v1 + 2 * m2 * v2) / (m1 + m2);
+                    const elastic_v2f = ((m2 - m1) * v2 + 2 * m1 * v1) / (m1 + m2);
+                    
+                    const inelastic_vf = (m1 * v1 + m2 * v2) / (m1 + m2);
+                    
+                    // Interpolate based on stickiness factor
+                    const v1f = elastic_v1f * (1 - stickiness) + inelastic_vf * stickiness;
+                    const v2f = elastic_v2f * (1 - stickiness) + inelastic_vf * stickiness;
+                    
+                    // Apply velocities with some separation to show partial sticking effect
+                    setTimeout(() => {
+                        Body.setVelocity(ball1, { x: v1f, y: 0 });
+                        Body.setVelocity(ball2, { x: v2f, y: 0 });
+                    }, 10);
+                    
+                    // For higher stickiness values, create a temporary constraint
+                    if (stickiness > 0.5) {
+                        const constraint = Constraint.create({
+                            bodyA: ball1,
+                            bodyB: ball2,
+                            length: Math.abs(ball1.position.x - ball2.position.x) * (2 - stickiness), // Adjust length based on stickiness
+                            stiffness: stickiness * 0.05, // Very low stiffness for gentle attraction
+                            render: { visible: false }
+                        });
+                        
+                        Composite.add(world, constraint);
+                        
+                        // Remove constraint after a short time to allow separation
+                        setTimeout(() => {
+                            Composite.remove(world, constraint);
+                        }, 500 * stickiness); // Longer duration for higher stickiness
+                    }
                 }
             }
         }
     });
+
 }
 
 function resetScene() {
@@ -340,7 +399,7 @@ function loadFromJSON(jsonData) {
 // Initialize
 addCustomControlStyles();
 createCustomControlPanel();
-inelasticCollision(3, 2, 4, -3, 1.0);
+inelasticCollision(3, 2, 4, -3, 0.5); // Start with partially sticky behavior
 
 window.resetScene = resetScene;
 window.loadSimulationFromJSON = loadFromJSON;

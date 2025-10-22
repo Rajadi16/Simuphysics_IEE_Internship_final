@@ -41,7 +41,7 @@ Render.run(render);
 
 // runner
 let runner = Runner.create();
-Runner.run(runner, engine);
+// Runner.run(runner, engine); // Removed automatic start - controlled by script.js
 
 // Export variables for use in simulations
 window.engine = engine;

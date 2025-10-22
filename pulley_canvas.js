@@ -17,6 +17,7 @@ let pulleyX, pulleyY;
 
 // Physics variables
 let acceleration = 0;
+let tension = 0; // Tension in the string
 
 // Ground parameters (to match projectile simulation)
 const groundHeight = 50;
@@ -49,6 +50,9 @@ function initPulleyCanvas() {
     pulleyX = canvas.width / 2;
     pulleyY = canvas.height / 3;
     groundY = canvas.height - groundHeight / 2;
+    
+    // Calculate initial tension
+    calculateTension();
     
     // Draw initial state
     draw();
@@ -84,6 +88,9 @@ function initPulleyCanvas() {
         lastTime = 0;
         isRunning = false;
         
+        // Recalculate tension
+        calculateTension();
+        
         // Update button states
         playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
         
@@ -96,6 +103,24 @@ function initPulleyCanvas() {
 function getMassSize(mass) {
     // Base size + size proportional to mass
     return 20 + (mass * 8);
+}
+
+// Function to calculate tension in the string
+function calculateTension() {
+    // For a simple pulley system:
+    // T = m₁(g + a) if m₁ is going down
+    // T = m₂(g + a) if m₂ is going down
+    // Or using the general formula: T = 2*m₁*m₂*g / (m₁ + m₂)
+    
+    if (mass1Value === mass2Value) {
+        // Equal masses, no acceleration
+        tension = mass1Value * gravity;
+    } else {
+        // Using the general formula for tension in a pulley system
+        tension = (2 * mass1Value * mass2Value * gravity) / (mass1Value + mass2Value);
+    }
+    
+    return tension;
 }
 
 // Function to draw the simulation elements
@@ -197,6 +222,11 @@ function draw() {
     ctx.textAlign = 'left';
     ctx.fillText('Acceleration: ' + accelerationValue.toFixed(2) + ' m/s²', 20, 30);
     
+    // Draw tension info
+    ctx.fillStyle = '#FFD700'; // Gold color for tension
+    ctx.font = '16px Arial';
+    ctx.fillText('Tension: ' + tension.toFixed(2) + ' N', 20, 55);
+    
     // Draw title
     ctx.font = 'bold 20px Arial';
     ctx.textAlign = 'center';
@@ -214,6 +244,37 @@ function draw() {
         ctx.fillText('↑', pulleyX - pulleyRadius, pulleyY + position + initialStringLength);
         ctx.fillText('↓', pulleyX + pulleyRadius, pulleyY - position + initialStringLength);
     }
+    
+    // Draw live information panel
+    const panelX = canvas.width - 250;
+    const panelY = 80;
+    const panelWidth = 230;
+    const panelHeight = 120;
+    
+    // Panel background
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+    
+    // Panel border
+    ctx.strokeStyle = '#4D4D4F';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(panelX, panelY, panelWidth, panelHeight);
+    
+    // Panel title
+    ctx.fillStyle = '#10A37F';
+    ctx.font = 'bold 14px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillText('Live Physics Data', panelX + 10, panelY + 20);
+    
+    // Panel content
+    ctx.fillStyle = 'white';
+    ctx.font = '12px Arial';
+    ctx.fillText('Position: ' + position.toFixed(2) + ' px', panelX + 10, panelY + 40);
+    ctx.fillText('Velocity: ' + velocity.toFixed(2) + ' px/s', panelX + 10, panelY + 60);
+    ctx.fillStyle = '#FFD700';
+    ctx.fillText('Tension: ' + tension.toFixed(2) + ' N', panelX + 10, panelY + 80);
+    ctx.fillStyle = 'white';
+    ctx.fillText('Acceleration: ' + accelerationValue.toFixed(2) + ' m/s²', panelX + 10, panelY + 100);
 }
 
 // Function to update the simulation physics
@@ -278,6 +339,9 @@ function update(deltaTime) {
     // Update velocity and position
     velocity += acceleration * deltaTime;
     position += velocity * deltaTime;
+    
+    // Recalculate tension
+    calculateTension();
 }
 
 // Animation loop
@@ -303,6 +367,9 @@ function resetScene() {
     velocity = 0;
     lastTime = 0;
     isRunning = false;
+    
+    // Recalculate tension
+    calculateTension();
     
     // Redraw the initial state
     draw();
@@ -426,6 +493,7 @@ function createCustomControlPanel() {
             <p>• Heavier mass moves down</p>
             <p>• Lighter mass moves up</p>
             <p>• Acceleration: a = (m₂-m₁)g/(m₁+m₂)</p>
+            <p>• Tension: T = 2m₁m₂g/(m₁+m₂)</p>
             <p>• When m₂ > m₁, mass 2 moves down</p>
         </div>
     `;
@@ -436,12 +504,14 @@ function createCustomControlPanel() {
     document.getElementById('mass1-slider').addEventListener('input', function() {
         mass1Value = parseFloat(this.value);
         document.getElementById('mass1-value').textContent = mass1Value;
+        calculateTension(); // Recalculate tension when mass changes
         resetScene();
     });
     
     document.getElementById('mass2-slider').addEventListener('input', function() {
         mass2Value = parseFloat(this.value);
         document.getElementById('mass2-value').textContent = mass2Value;
+        calculateTension(); // Recalculate tension when mass changes
         resetScene();
     });
 }

@@ -84,11 +84,11 @@ function motionInclinedPlane(frictionCoeff, force, forceAngleDeg, gravityConstan
     // Add bodies to world (including green ground)
     World.add(world, [ground, inclinedPlane, block]);
 
-    // Don't apply external force immediately - let user control it
-    // Only apply force when the slider value is greater than 0
-    // Update force continuously only when needed
-    Events.on(engine, 'beforeUpdate', () => {
-        if (appliedForce > 0) {
+    // Don't apply external force immediately - let user control it through play button
+    // Only apply force when the simulation is playing
+    Events.on(engine, 'beforeUpdate', function() {
+        // Use the global isPlaying variable from script.js
+        if (typeof isPlaying !== 'undefined' && isPlaying && appliedForce > 0 && block) {
             applyExternalForce();
         }
     });
@@ -107,17 +107,29 @@ function resetScene() {
     isPlaying = false;
     Runner.stop(runner);
     Matter.World.clear(engine.world, false);
+    // Reset force application events
+    Events.off(engine, 'beforeUpdate');
     // Recreate simulation
     motionInclinedPlane(friction, appliedForce, forceAngle, gravity, planeAngle, blockSize);
     ResetGUI();
+    // Update play button
+    if (typeof playPauseBtn !== 'undefined') {
+        playPauseBtn.innerHTML = '▶';
+    }
 }
 
 function resetparams() {
     Runner.stop(runner);
     isPlaying = false;
     Matter.World.clear(engine.world, false);
+    // Reset force application events
+    Events.off(engine, 'beforeUpdate');
     // Recreate simulation with new parameters
     motionInclinedPlane(friction, appliedForce, forceAngle, gravity, planeAngle, blockSize);
+    // Update play button
+    if (typeof playPauseBtn !== 'undefined') {
+        playPauseBtn.innerHTML = '▶';
+    }
 }
 
 // ======= REPLACE LIL.GUI WITH CUSTOM CONTROL PANEL =======
@@ -262,13 +274,17 @@ function createCustomControlPanel() {
     document.getElementById('force-slider').addEventListener('input', function() {
         appliedForce = parseFloat(this.value);
         document.getElementById('force-value').textContent = appliedForce;
-        // Don't auto-pause when force changes, let it apply dynamically
+        resetparams(); // Reset when force changes
+        if (typeof playPauseBtn !== 'undefined') {
+            playPauseBtn.innerHTML = '▶';
+        }
         console.log("applied force changed");
     });
     
     document.getElementById('angle-slider').addEventListener('input', function() {
         forceAngle = parseFloat(this.value);
         document.getElementById('angle-value').textContent = forceAngle + '°';
+        resetparams(); // Reset when angle changes
         if (typeof playPauseBtn !== 'undefined') {
             playPauseBtn.innerHTML = '▶';
         }
@@ -294,6 +310,7 @@ function createCustomControlPanel() {
         }
         console.log("block size changed");
     });
+
 }
 
 function ResetGUI() {

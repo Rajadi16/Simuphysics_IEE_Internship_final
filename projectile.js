@@ -46,6 +46,72 @@ function projectileMotion(height, xVel, yVel){
     Composite.add(world,[block,body, ground]);
 }
 
+// Function to calculate current physics parameters
+function calculateCurrentParameters() {
+    if (!body) return null;
+    
+    const currentTime = performance.now() / 1000; // Convert to seconds
+    const gravity = 1; // Matter.js default gravity
+    
+    return {
+        position: {
+            x: body.position.x,
+            y: body.position.y
+        },
+        velocity: {
+            x: body.velocity.x,
+            y: body.velocity.y,
+            magnitude: Math.sqrt(body.velocity.x * body.velocity.x + body.velocity.y * body.velocity.y)
+        },
+        acceleration: {
+            x: 0, // No horizontal acceleration
+            y: gravity // Vertical acceleration due to gravity
+        },
+        time: currentTime,
+        kineticEnergy: 0.5 * body.mass * (body.velocity.x * body.velocity.x + body.velocity.y * body.velocity.y)
+    };
+}
+
+// Draw live information on canvas
+Events.on(render, 'afterRender', function() {
+    if (!body) return;
+    
+    const context = render.context;
+    const params = calculateCurrentParameters();
+    
+    if (!params) return;
+    
+    // Draw live information panel
+    const panelX = render.options.width - 250;
+    const panelY = 80;
+    const panelWidth = 230;
+    const panelHeight = 150;
+    
+    // Panel background
+    context.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    context.fillRect(panelX, panelY, panelWidth, panelHeight);
+    
+    // Panel border
+    context.strokeStyle = '#4D4D4F';
+    context.lineWidth = 1;
+    context.strokeRect(panelX, panelY, panelWidth, panelHeight);
+    
+    // Panel title
+    context.fillStyle = '#10A37F';
+    context.font = 'bold 14px Arial';
+    context.textAlign = 'left';
+    context.fillText('Live Projectile Data', panelX + 10, panelY + 20);
+    
+    // Panel content
+    context.fillStyle = 'white';
+    context.font = '12px Arial';
+    context.fillText('Position: (' + params.position.x.toFixed(1) + ', ' + params.position.y.toFixed(1) + ')', panelX + 10, panelY + 40);
+    context.fillText('Velocity: ' + params.velocity.magnitude.toFixed(2) + ' m/s', panelX + 10, panelY + 60);
+    context.fillText('Vx: ' + params.velocity.x.toFixed(2) + ' m/s', panelX + 10, panelY + 80);
+    context.fillText('Vy: ' + params.velocity.y.toFixed(2) + ' m/s', panelX + 10, panelY + 100);
+    context.fillText('Kinetic Energy: ' + params.kineticEnergy.toFixed(3) + ' J', panelX + 10, panelY + 120);
+});
+
 function resetScene() {//for the reset button
     // Clear the world
     Runner.stop(runner);
@@ -127,6 +193,18 @@ function addCustomControlStyles() {
             font-size: 11px;
             color: #10A37F;
         }
+        
+        .physics-info {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 15px;
+            font-size: 11px;
+        }
+        
+        .physics-info p {
+            margin: 3px 0;
+        }
     `;
     document.head.appendChild(style);
 }
@@ -165,6 +243,14 @@ function createCustomControlPanel() {
                 <input type="range" id="height-slider" min="0" max="500" step="0.1" value="${blockHeight}">
                 <span class="slider-value" id="height-value">${blockHeight}</span>
             </div>
+        </div>
+        
+        <div class="physics-info">
+            <p><strong>Projectile Physics:</strong></p>
+            <p>• Horizontal: x = v₀cos(θ)t</p>
+            <p>• Vertical: y = v₀sin(θ)t - ½gt²</p>
+            <p>• Vx = v₀cos(θ) (constant)</p>
+            <p>• Vy = v₀sin(θ) - gt (changing)</p>
         </div>
     `;
     

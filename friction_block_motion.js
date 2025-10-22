@@ -12,13 +12,13 @@ let body;
 const ground = Bodies.rectangle(400, 575, 800, 50, { isStatic: true, render:{ fillStyle: '#28ba3eff'}});
 
 //block parameters
-const movingBlockWidth = 80;
-const movingBlockHeight = 40;
+const movingBlockWidth = 50;
+const movingBlockHeight = 50;
 
 // Ground top edge
 const groundTop = 550; // center - half height = 550
 
-// Force application state
+// Force application state - START WITH FORCE NOT APPLIED
 let forceApplied = false;
 
 // Physics tracking variables
@@ -51,6 +51,7 @@ function blockMotion(force, frictionVal, mass){
         friction: friction,
         frictionAir: 0, // No air resistance for clean physics
         density: blockMass / (movingBlockWidth * movingBlockHeight),
+        inertia: Infinity, // Prevent rotation
         render:{ fillStyle: '#f55a3c'}
     });
     
@@ -61,12 +62,8 @@ function blockMotion(force, frictionVal, mass){
     initialTime = Date.now();
     initialPosition = body.position.x;
     
-    // Apply initial force once (impulse)
-    if (!forceApplied) {
-        // Convert force to impulse for realistic application
-        Body.applyForce(body, body.position, { x: appliedForce / 1000, y: 0 });
-        forceApplied = true;
-    }
+    // DON'T apply force immediately - wait for play button
+    // Force will be applied when isPlaying becomes true
     
     Composite.add(world,[body, ground]);
     
@@ -76,6 +73,21 @@ function blockMotion(force, frictionVal, mass){
             setupCanvas();
         }, 100);
     }
+    
+    // Apply force only when simulation is playing
+    Events.on(engine, 'beforeUpdate', function() {
+        // Use the global isPlaying variable from script.js
+        if (typeof isPlaying !== 'undefined' && isPlaying && !forceApplied && body) {
+            // Apply force only once when play button is first pressed
+            Body.applyForce(body, body.position, { x: appliedForce / 1000, y: 0 });
+            forceApplied = true;
+        }
+        
+        // Reset forceApplied when simulation is paused
+        if (typeof isPlaying !== 'undefined' && !isPlaying) {
+            forceApplied = false;
+        }
+    });
 }
 
 function resetScene() {//for the reset button

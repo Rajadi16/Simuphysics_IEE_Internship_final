@@ -16,6 +16,11 @@ function rollingBallMotion(radius, speed) {
     ballSpeed = speed;
     trailPoints = []; // Reset trail points
     
+    // Remove any existing bodies
+    Matter.Composite.allBodies(world).forEach(body => {
+        Matter.Composite.remove(world, body);
+    });
+    
     // Create ground (using the existing ground from other simulations)
     const ground = Matter.Bodies.rectangle(400, 575, 800, 50, { 
         isStatic: true, 
@@ -128,18 +133,31 @@ Matter.Events.on(render, 'afterRender', function() {
 function resetScene() { // for the reset button
     // Clear the world
     Matter.Runner.stop(runner);
+    isPlaying = false; // Reset play state
     Matter.World.clear(engine.world, false); // keep the engine, just remove bodies
+    // Clear event handlers to prevent duplicates
+    Matter.Events.off(engine, 'beforeUpdate');
+    Matter.Events.off(engine, 'afterUpdate');
     // Recreate the scene
     rollingBallMotion(ballRadius, ballSpeed);
     ResetGUI();
+    // Reset play button to paused state
+    if (typeof playPauseBtn !== 'undefined') {
+        playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+    }
 }
 
 function resetparams() { // for the slider
     Matter.Runner.stop(runner);
-    isPlaying = false;
-    Matter.World.clear(engine.world, false); // keep the engine, just remove bodies
-    // Recreate the scene
+    isPlaying = false; // Reset play state
+    // Clear event handlers to prevent duplicates
+    Matter.Events.off(engine, 'beforeUpdate');
+    Matter.Events.off(engine, 'afterUpdate');
     rollingBallMotion(ballRadius, ballSpeed);
+    // Reset play button to paused state
+    if (typeof playPauseBtn !== 'undefined') {
+        playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+    }
 }
 
 // ======= CUSTOM CONTROL PANEL =======
@@ -284,7 +302,11 @@ function createCustomControlPanel() {
             Matter.Body.setVelocity(ball, { x: ballSpeed, y: 0 });
             Matter.Body.setAngularVelocity(ball, ballSpeed / ballRadius);
         }
-        playPauseBtn.innerHTML = '▶';
+        resetparams(); // Reset simulation when control changes
+        // Reset play button to paused state
+        if (typeof playPauseBtn !== 'undefined') {
+            playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        }
         console.log("speed changed to:", ballSpeed);
     });
     
@@ -293,13 +315,19 @@ function createCustomControlPanel() {
     radiusSlider.addEventListener('input', function() {
         ballRadius = parseFloat(this.value);
         radiusValue.textContent = ballRadius;
-        resetparams();
-        playPauseBtn.innerHTML = '▶';
+        resetparams(); // Reset simulation when control changes
+        // Reset play button to paused state
+        if (typeof playPauseBtn !== 'undefined') {
+            playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        }
         console.log("radius changed to:", ballRadius);
     });
 }
 
 function ResetGUI() {
+    // Reset trail points
+    trailPoints = [];
+    
     // Update the custom control panel values
     document.getElementById('trail-slider').value = MAX_TRAIL_POINTS;
     document.getElementById('speed-slider').value = ballSpeed;
@@ -312,7 +340,11 @@ function ResetGUI() {
 // Initialize everything
 addCustomControlStyles();
 createCustomControlPanel();
-rollingBallMotion(ballRadius, ballSpeed);
+rollingBallMotion(ballRadius, ballSpeed); // Initialize with default parameters
+
+// Export functions for global access
+window.resetScene = resetScene;
+window.resetparams = resetparams;
 
 // Override wireframes setting
 render.options.wireframes = false;
